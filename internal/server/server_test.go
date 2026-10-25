@@ -3205,6 +3205,13 @@ func TestVideoDetailEndpointReturnsSubtitleTracks(t *testing.T) {
 	if stringField(t, track, "language") != "en" || stringField(t, track, "format") != "vtt" {
 		t.Fatalf("unexpected subtitle track: %#v", track)
 	}
+	var rowID int64
+	if err := db.QueryRow("SELECT id FROM subtitles WHERE video_id = 'vid-1' AND language = 'en'").Scan(&rowID); err != nil {
+		t.Fatal(err)
+	}
+	if id, ok := track["id"].(float64); !ok || int64(id) != rowID {
+		t.Fatalf("expected subtitle track id %d, got %#v", rowID, track["id"])
+	}
 }
 
 func TestVideoDetailEndpointMediaURLTTLCanExpire(t *testing.T) {

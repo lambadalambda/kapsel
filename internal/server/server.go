@@ -1081,6 +1081,7 @@ type timelinePreviewMetadataRow struct {
 }
 
 type subtitleTrack struct {
+	ID       int64  `json:"id"` // the subtitles row: stable over re-downloads
 	Language string `json:"language"`
 	Label    string `json:"label"`
 	Format   string `json:"format"`
@@ -3030,7 +3031,7 @@ func formatVTTTimestamp(seconds int) string {
 
 func loadSubtitleTracks(ctx context.Context, db *sql.DB, videoID string, mediaURLs mediaURLBuilder) ([]subtitleTrack, error) {
 	rows, err := db.QueryContext(ctx, `
-SELECT language, name, format, path
+SELECT id, language, name, format, path
 FROM subtitles
 WHERE video_id = ? AND path != ''
 ORDER BY language, source`, videoID)
@@ -3043,7 +3044,7 @@ ORDER BY language, source`, videoID)
 	for rows.Next() {
 		var track subtitleTrack
 		var path string
-		if err := rows.Scan(&track.Language, &track.Label, &track.Format, &path); err != nil {
+		if err := rows.Scan(&track.ID, &track.Language, &track.Label, &track.Format, &path); err != nil {
 			return nil, err
 		}
 		if track.Format != "vtt" {

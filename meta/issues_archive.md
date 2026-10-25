@@ -168,3 +168,4 @@
 - [x] [Clean up README for users](issues/clean-up-readme-for-users.md)
 - [x] [Fix production download failures](issues/fix-production-download-failures.md)
 - [x] [Add a read-only API token](issues/add-read-only-api-token.md)
+- [x] [Stable subtitle track ids in the video detail](issues/stable-subtitle-track-ids.md)

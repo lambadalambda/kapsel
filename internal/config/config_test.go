@@ -115,6 +115,7 @@ func TestLoadEnvironmentOverrides(t *testing.T) {
 
 	env := map[string]string{
 		"KAPSEL_ADDR":                  "127.0.0.1:9000",
+		"KAPSEL_API_TOKEN":             " machine-token ",
 		"KAPSEL_AUTH_MODE":             "disabled",
 		"KAPSEL_AUTH_PASSWORD_HASH":    "$argon2id$v=19$m=65536,t=3,p=1$salt$hash",
 		"KAPSEL_AUTH_USERNAME":         "admin",
@@ -194,6 +195,9 @@ func TestLoadEnvironmentOverrides(t *testing.T) {
 	}
 	if cfg.SessionSecret != "session-secret" || !cfg.SessionSecretConfigured {
 		t.Fatalf("unexpected session secret configuration: secret=%q configured=%v", cfg.SessionSecret, cfg.SessionSecretConfigured)
+	}
+	if cfg.APIToken != "machine-token" {
+		t.Fatalf("unexpected API token %q", cfg.APIToken)
 	}
 	if !cfg.SessionCookieSecure {
 		t.Fatal("expected secure session cookies to be enabled")

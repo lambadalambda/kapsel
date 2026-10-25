@@ -334,6 +334,7 @@ func TestSettingsEndpointReportsRedactedConfiguration(t *testing.T) {
 			MediaRoot:                    "/srv/kapsel/media",
 			MediaSigningSecretConfigured: true,
 			AuthenticationConfigured:     false,
+			APITokenConfigured:           true,
 			MediaURLTTL:                  time.Hour,
 			MinFreeSpaceBytes:            1 << 30,
 			PreviewsEnabled:              true,
@@ -357,12 +358,13 @@ func TestSettingsEndpointReportsRedactedConfiguration(t *testing.T) {
 	}
 	response := struct {
 		Configuration struct {
-			Addr       string `json:"addr"`
-			DataDir    string `json:"data_dir"`
-			DBPath     string `json:"db_path"`
-			ImportRoot string `json:"import_root"`
-			MediaRoot  string `json:"media_root"`
-			YTDLPPath  string `json:"yt_dlp_path"`
+			Addr               string `json:"addr"`
+			APITokenConfigured bool   `json:"api_token_configured"`
+			DataDir            string `json:"data_dir"`
+			DBPath             string `json:"db_path"`
+			ImportRoot         string `json:"import_root"`
+			MediaRoot          string `json:"media_root"`
+			YTDLPPath          string `json:"yt_dlp_path"`
 		} `json:"configuration"`
 		Checks []settingsCheckFixture `json:"checks"`
 	}{}
@@ -371,6 +373,9 @@ func TestSettingsEndpointReportsRedactedConfiguration(t *testing.T) {
 	}
 	if response.Configuration.DataDir != "/srv/kapsel" || response.Configuration.DBPath != "/srv/kapsel/kapsel.db" || response.Configuration.YTDLPPath != "/usr/local/bin/yt-dlp" {
 		t.Fatalf("unexpected settings configuration: %#v", response.Configuration)
+	}
+	if !response.Configuration.APITokenConfigured {
+		t.Fatal("expected settings to report the configured API token")
 	}
 	if state := settingsCheckState(response.Checks, "media_signing"); state != "pass" {
 		t.Fatalf("expected configured media signing to pass, got %q in %#v", state, response.Checks)
@@ -1269,6 +1274,41 @@ func TestProtectedRouteAllowsAuthenticatedRequest(t *testing.T) {
 
 	if rec.Code != http.StatusAccepted {
 		t.Fatalf("expected authenticated status %d, got %d body=%s", http.StatusAccepted, rec.Code, rec.Body.String())
+	}
+}
+
+func TestAPITokenReadsButDoesNotWrite(t *testing.T) {
+	t.Parallel()
+
+	db := openServerTestDB(t)
+	seedVideoWithAssets(t, db)
+	store := jobs.NewStore(db)
+	manager := auth.NewManager(auth.Config{Enabled: true, Username: "admin", PasswordHash: "unused", SessionSecret: "session-secret", APIToken: "machine-token"})
+	handler := NewHandler(WithDatabase(db), WithJobs(store), WithAuth(manager))
+	cases := []struct {
+		method, path, token string
+		want                int
+	}{
+		{http.MethodGet, "/api/channels", "machine-token", http.StatusOK},
+		{http.MethodGet, "/api/videos", "machine-token", http.StatusOK},
+		{http.MethodGet, "/api/videos/vid-1", "machine-token", http.StatusOK},
+		{http.MethodGet, "/api/channels", "wrong-token", http.StatusUnauthorized},
+		{http.MethodGet, "/api/channels", "", http.StatusUnauthorized},
+		{http.MethodPost, "/api/downloads", "machine-token", http.StatusUnauthorized},
+		{http.MethodPut, "/api/videos/vid-1/progress", "machine-token", http.StatusUnauthorized},
+		{http.MethodDelete, "/api/videos/vid-1/media", "machine-token", http.StatusUnauthorized},
+	}
+	for _, tc := range cases {
+		req := httptest.NewRequest(tc.method, tc.path, strings.NewReader(`{"url":"https://www.youtube.com/watch?v=abc123DEF45"}`))
+		req.Header.Set("Content-Type", "application/json")
+		if tc.token != "" {
+			req.Header.Set("Authorization", "Bearer "+tc.token)
+		}
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != tc.want {
+			t.Errorf("%s %s with %q: status %d, want %d", tc.method, tc.path, tc.token, rec.Code, tc.want)
+		}
 	}
 }
 

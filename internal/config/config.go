@@ -15,6 +15,7 @@ import (
 
 const (
 	EnvAddr                = "KAPSEL_ADDR"
+	EnvAPIToken            = "KAPSEL_API_TOKEN"
 	EnvAuthMode            = "KAPSEL_AUTH_MODE"
 	EnvAuthPasswordHash    = "KAPSEL_AUTH_PASSWORD_HASH"
 	EnvAuthUsername        = "KAPSEL_AUTH_USERNAME"
@@ -43,6 +44,7 @@ const DefaultMediaURLTTL = 24 * time.Hour
 
 type Config struct {
 	Addr                         string
+	APIToken                     string
 	AuthMode                     string
 	AuthUsername                 string
 	AuthPasswordHash             string
@@ -83,6 +85,7 @@ func loadFromLookup(lookup func(string) (string, bool), lookPath func(string) (s
 
 	return Config{
 		Addr:                         valueOrDefault(lookup, EnvAddr, ":8080"),
+		APIToken:                     strings.TrimSpace(valueOrDefault(lookup, EnvAPIToken, "")),
 		AuthMode:                     authMode(lookup),
 		AuthUsername:                 strings.TrimSpace(valueOrDefault(lookup, EnvAuthUsername, "")),
 		AuthPasswordHash:             strings.TrimSpace(valueOrDefault(lookup, EnvAuthPasswordHash, "")),

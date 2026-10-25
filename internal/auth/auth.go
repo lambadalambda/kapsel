@@ -36,7 +36,10 @@ type Config struct {
 	SessionSecret string
 	SessionTTL    time.Duration
 	CookieSecure  bool
-	Now           func() time.Time
+	// APIToken lets other programs read the API with "Authorization:
+	// Bearer <token>" (GET and HEAD only); empty: no token access.
+	APIToken string
+	Now      func() time.Time
 }
 
 type Manager struct {
@@ -46,6 +49,7 @@ type Manager struct {
 	sessionSecret []byte
 	sessionTTL    time.Duration
 	cookieSecure  bool
+	apiToken      []byte
 	now           func() time.Time
 }
 
@@ -69,6 +73,7 @@ func NewManager(config Config) *Manager {
 		sessionSecret: []byte(config.SessionSecret),
 		sessionTTL:    config.SessionTTL,
 		cookieSecure:  config.CookieSecure,
+		apiToken:      []byte(strings.TrimSpace(config.APIToken)),
 		now:           config.Now,
 	}
 }
@@ -155,6 +160,16 @@ func (m *Manager) AuthenticatedUser(r *http.Request) (string, bool) {
 	}
 
 	return payload.Username, true
+}
+
+// APITokenAllows reports whether r is a read-only request (GET or HEAD)
+// carrying the configured API token as a bearer token.
+func (m *Manager) APITokenAllows(r *http.Request) bool {
+	if m == nil || len(m.apiToken) == 0 || (r.Method != http.MethodGet && r.Method != http.MethodHead) {
+		return false
+	}
+	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	return ok && subtle.ConstantTimeCompare([]byte(token), m.apiToken) == 1
 }
 
 func (m *Manager) sign(payload string) string {

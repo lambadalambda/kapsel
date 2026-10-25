@@ -148,6 +148,7 @@ type SettingsDiagnostics struct {
 	MediaRoot                    string
 	MediaSigningSecretConfigured bool
 	AuthenticationConfigured     bool
+	APITokenConfigured           bool
 	SessionSecretConfigured      bool
 	MediaURLTTL                  time.Duration
 	MinFreeSpaceBytes            uint64
@@ -393,7 +394,7 @@ func requireAuth(config config, next http.HandlerFunc) http.HandlerFunc {
 			next(w, r)
 			return
 		}
-		if _, ok := config.auth.AuthenticatedUser(r); !ok {
+		if _, ok := config.auth.AuthenticatedUser(r); !ok && !config.auth.APITokenAllows(r) {
 			http.Error(w, "authentication required", http.StatusUnauthorized)
 			return
 		}
@@ -650,6 +651,7 @@ type settingsConfiguration struct {
 	MediaRoot                    string `json:"media_root"`
 	MediaSigningSecretConfigured bool   `json:"media_signing_configured"`
 	AuthenticationConfigured     bool   `json:"authentication_configured"`
+	APITokenConfigured           bool   `json:"api_token_configured"`
 	SessionSecretConfigured      bool   `json:"session_secret_configured"`
 	MediaURLTTLSeconds           int64  `json:"media_url_ttl_seconds"`
 	MinFreeSpaceBytes            uint64 `json:"min_free_space_bytes"`
@@ -703,6 +705,7 @@ func settingsConfigurationFromDiagnostics(settings SettingsDiagnostics) settings
 		MediaRoot:                    settings.MediaRoot,
 		MediaSigningSecretConfigured: settings.MediaSigningSecretConfigured,
 		AuthenticationConfigured:     settings.AuthenticationConfigured,
+		APITokenConfigured:           settings.APITokenConfigured,
 		SessionSecretConfigured:      settings.SessionSecretConfigured,
 		MediaURLTTLSeconds:           int64(settings.MediaURLTTL.Seconds()),
 		MinFreeSpaceBytes:            settings.MinFreeSpaceBytes,

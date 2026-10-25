@@ -95,3 +95,40 @@ func TestManagerRejectsExpiredSessionCookie(t *testing.T) {
 		t.Fatalf("expected expired session to be rejected, got %q ok=%v", username, ok)
 	}
 }
+
+func TestManagerAllowsReadOnlyAPIToken(t *testing.T) {
+	t.Parallel()
+
+	manager := NewManager(Config{Enabled: true, APIToken: "machine-token"})
+	cases := []struct {
+		name   string
+		method string
+		header string
+		want   bool
+	}{
+		{name: "get with token", method: http.MethodGet, header: "Bearer machine-token", want: true},
+		{name: "head with token", method: http.MethodHead, header: "Bearer machine-token", want: true},
+		{name: "wrong token", method: http.MethodGet, header: "Bearer other-token"},
+		{name: "no bearer scheme", method: http.MethodGet, header: "machine-token"},
+		{name: "no header", method: http.MethodGet},
+		{name: "post with token", method: http.MethodPost, header: "Bearer machine-token"},
+		{name: "put with token", method: http.MethodPut, header: "Bearer machine-token"},
+		{name: "delete with token", method: http.MethodDelete, header: "Bearer machine-token"},
+	}
+	for _, tc := range cases {
+		req := httptest.NewRequest(tc.method, "/api/videos", nil)
+		if tc.header != "" {
+			req.Header.Set("Authorization", tc.header)
+		}
+		if got := manager.APITokenAllows(req); got != tc.want {
+			t.Errorf("%s: got %v, want %v", tc.name, got, tc.want)
+		}
+	}
+
+	unset := NewManager(Config{Enabled: true})
+	req := httptest.NewRequest(http.MethodGet, "/api/videos", nil)
+	req.Header.Set("Authorization", "Bearer ")
+	if unset.APITokenAllows(req) {
+		t.Fatal("expected no token access without a configured token")
+	}
+}

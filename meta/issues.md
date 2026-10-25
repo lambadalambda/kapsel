@@ -3,3 +3,4 @@
 - [ ] [Add CSRF protection for state-changing APIs](issues/add-csrf-protection-for-state-changing-apis.md)
 - [ ] [Split download worker responsibilities](issues/split-download-worker-responsibilities.md)
 - [ ] [Clarify scheduler job ownership](issues/clarify-scheduler-job-ownership.md)
+- [ ] [Add a read-only API token](issues/add-read-only-api-token.md)
